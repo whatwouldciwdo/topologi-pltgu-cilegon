@@ -449,5 +449,23 @@ export function createYjsRoomManager(pool) {
       }
       return counts;
     },
+    async flushAllAndClose() {
+      const activeRooms = Array.from(rooms.values());
+      for (const room of activeRooms) {
+        if (room.gcTimer) clearTimeout(room.gcTimer);
+        await flushRoom(room);
+        room.destroyed = true;
+        for (const ws of room.conns.keys()) {
+          try {
+            ws.close(1001, 'Server shutting down');
+          } catch {
+            // ignore
+          }
+        }
+        room.awareness.destroy();
+        room.ydoc.destroy();
+      }
+      rooms.clear();
+    },
   };
 }

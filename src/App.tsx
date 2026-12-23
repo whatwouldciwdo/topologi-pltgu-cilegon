@@ -321,7 +321,13 @@ const TopologyEditorInner: React.FC = () => {
     setSaveStatus('loading');
     try {
       const health = await checkApiHealth();
-      if (health.lanIps && health.lanIps.length > 0) {
+      const hostname = window.location.hostname;
+      const isLoopback = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+      if (!isLoopback) {
+        setLanUrl(window.location.origin);
+      } else if (health.publicUrl) {
+        setLanUrl(health.publicUrl);
+      } else if (health.lanIps && health.lanIps.length > 0) {
         const port = window.location.port ? `:${window.location.port}` : '';
         setLanUrl(`${window.location.protocol}//${health.lanIps[0]}${port}`);
       }

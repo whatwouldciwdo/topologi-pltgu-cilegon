@@ -13,8 +13,9 @@ const { Pool } = pg;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.API_PORT || 3001);
+const PORT = Number(process.env.API_PORT || process.env.PORT || 3001);
 const HOST = process.env.API_HOST || '0.0.0.0';
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '') || null;
 const DATABASE_URL =
   process.env.DATABASE_URL ||
   'postgresql://pltgu_admin:pltgu_cilegon_2025@127.0.0.1:5432/pltgu_topologi';
@@ -77,6 +78,7 @@ app.get('/api/health', async (_req, res) => {
       database: 'postgresql',
       realtime: 'yjs-websocket',
       lanIps: getLanIps(),
+      publicUrl: PUBLIC_URL,
       serverTime: result.rows[0].server_time,
       workspaceCount: result.rows[0].workspace_count,
     });
@@ -554,38 +556,68 @@ app.delete('/api/workspaces/:id/snapshots/:snapId', async (req, res) => {
   }
 });
 
-// Optional production static serving when dist/ exists
+// Production static serving when dist/ exists (Express 5 compatible)
 const distDir = path.resolve(__dirname, '../dist');
 if (process.env.NODE_ENV === 'production' && fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
-  app.get('*', (_req, res) => {
+  app.use(express.static(distDir, { maxAge: '1h', index: false }));
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api') || req.path.startsWith('/ws')) {
+      return next();
+    }
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(distDir, 'index.html'));
   });
 }
 
 async function start() {
-  for (let attempt = 1; attempt <= 15; attempt++) {
+  for (let attempt = 1; attempt <= 20; attempt++) {
     try {
       await ensureSchema();
       break;
     } catch (err) {
-      if (attempt === 15) {
+      if (attempt === 20) {
         console.error('[API] Gagal terhubung ke PostgreSQL:', err);
         process.exit(1);
       }
-      await new Promise((r) => setTimeout(r, 1000));
+      await new Promise((r) => setTimeout(r, 1500));
     }
   }
 
   const httpServer = http.createServer(app);
-  yjsManager.attachWebSocketServer(httpServer);
+  const wss = yjsManager.attachWebSocketServer(httpServer);
 
   httpServer.listen(PORT, HOST, () => {
-    const ips = getLanIps();
-    console.log(`[API+WS] PostgreSQL + Yjs Realtime Server aktif di http://127.0.0.1:${PORT}`);
-    if (ips.length > 0) {
-      console.log(`[LAN] Akses rekan tim via jaringan lokal: http://${ips[0]}:5173`);
+    const mode = process.env.NODE_ENV === 'production' ? 'PRODUCTION' : 'DEV';
+    console.log(`[API+WS] [${mode}] PostgreSQL + Yjs Realtime Server aktif di http://${HOST}:${PORT}`);
+    if (mode !== 'PRODUCTION') {
+      const ips = getLanIps();
+      if (ips.length > 0) {
+        console.log(`[LAN] Akses rekan tim via jaringan lokal: http://${ips[0]}:5173`);
+      }
     }
+  });
+
+  let shuttingDown = false;
+  const shutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[API+WS] Menerima ${signal}, menyimpan state Yjs dan menutup server...`);
+    try {
+      await yjsManager.flushAllAndClose();
+      wss.close();
+      await new Promise((resolve) => httpServer.close(() => resolve()));
+      await pool.end();
+    } catch (err) {
+      console.error('[API+WS] Error saat shutdown:', err);
+    }
+    process.exit(0);
+  };
+
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM');
+  });
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT');
   });
 }
 

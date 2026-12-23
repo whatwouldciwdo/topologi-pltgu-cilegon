@@ -49,6 +49,7 @@ export async function checkApiHealth(): Promise<{
   ok: boolean;
   workspaceCount: number;
   lanIps?: string[];
+  publicUrl?: string | null;
 }> {
   return apiFetch('/api/health');
 }
