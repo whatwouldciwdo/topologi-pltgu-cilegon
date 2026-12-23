@@ -16,12 +16,45 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.API_PORT || process.env.PORT || 3001);
 const HOST = process.env.API_HOST || '0.0.0.0';
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '') || null;
-const DATABASE_URL =
+const DEFAULT_DB_NAME = (process.env.POSTGRES_DB || 'topologi_pltgu').trim() || 'topologi_pltgu';
+const RAW_DATABASE_URL =
   process.env.DATABASE_URL ||
   'postgresql://pltgu_admin:pltgu_cilegon_2025@127.0.0.1:5432/pltgu_topologi';
 
+function resolveDatabaseConfig(rawUrl, fallbackDbName) {
+  try {
+    const parsed = new URL(rawUrl);
+    let dbName = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+    if (!dbName) {
+      dbName = fallbackDbName;
+      parsed.pathname = `/${encodeURIComponent(dbName)}`;
+    }
+    const adminUrl = new URL(parsed.toString());
+    adminUrl.pathname = '/postgres';
+    const hostPort = `${parsed.hostname}:${parsed.port || '5432'}`;
+    return {
+      connectionString: parsed.toString(),
+      adminConnectionString: adminUrl.toString(),
+      dbName,
+      displayTarget: `${hostPort}/${dbName}`,
+    };
+  } catch {
+    return {
+      connectionString: rawUrl,
+      adminConnectionString: null,
+      dbName: fallbackDbName,
+      displayTarget: '(custom DATABASE_URL)',
+    };
+  }
+}
+
+const dbConfig = resolveDatabaseConfig(RAW_DATABASE_URL, DEFAULT_DB_NAME);
+const sslOption =
+  process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined;
+
 const pool = new Pool({
-  connectionString: DATABASE_URL,
+  connectionString: dbConfig.connectionString,
+  ssl: sslOption,
   max: 10,
   idleTimeoutMillis: 30000,
 });
@@ -46,11 +79,54 @@ function validateDoc(doc) {
   return null;
 }
 
+const SAFE_DB_NAME_RE = /^[a-zA-Z0-9_-]{1,63}$/;
+
+async function ensureDatabaseExists() {
+  if (!dbConfig.adminConnectionString || !SAFE_DB_NAME_RE.test(dbConfig.dbName)) {
+    return false;
+  }
+  const adminPool = new Pool({
+    connectionString: dbConfig.adminConnectionString,
+    ssl: sslOption,
+    max: 1,
+    connectionTimeoutMillis: 8000,
+  });
+  try {
+    const exists = await adminPool.query(
+      'SELECT 1 FROM pg_database WHERE datname = $1',
+      [dbConfig.dbName],
+    );
+    if (exists.rowCount === 0) {
+      await adminPool.query(`CREATE DATABASE "${dbConfig.dbName}"`);
+      console.log(`[DB] Database "${dbConfig.dbName}" berhasil dibuat otomatis di PostgreSQL.`);
+    }
+    return true;
+  } catch (err) {
+    if (err && typeof err === 'object' && err.code === '42P04') {
+      return true;
+    }
+    throw err;
+  } finally {
+    await adminPool.end().catch(() => {});
+  }
+}
+
 async function ensureSchema() {
   const initSqlPath = path.resolve(__dirname, '../db/init.sql');
   if (fs.existsSync(initSqlPath)) {
     const sql = fs.readFileSync(initSqlPath, 'utf8');
-    await pool.query(sql);
+    try {
+      await pool.query(sql);
+    } catch (err) {
+      if (err && typeof err === 'object' && err.code === '3D000') {
+        const created = await ensureDatabaseExists();
+        if (created) {
+          await pool.query(sql);
+          return;
+        }
+      }
+      throw err;
+    }
   }
 }
 
@@ -588,7 +664,9 @@ async function start() {
 
   httpServer.listen(PORT, HOST, () => {
     const mode = process.env.NODE_ENV === 'production' ? 'PRODUCTION' : 'DEV';
-    console.log(`[API+WS] [${mode}] PostgreSQL + Yjs Realtime Server aktif di http://${HOST}:${PORT}`);
+    console.log(
+      `[API+WS] [${mode}] PostgreSQL (${dbConfig.displayTarget}) + Yjs Realtime Server aktif di http://${HOST}:${PORT}`,
+    );
     if (mode !== 'PRODUCTION') {
       const ips = getLanIps();
       if (ips.length > 0) {

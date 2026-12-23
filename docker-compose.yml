@@ -1,47 +1,19 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: topologi-pltgu-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-pltgu_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pltgu_cilegon_2025}
-      POSTGRES_DB: ${POSTGRES_DB:-pltgu_topologi}
-    volumes:
-      - topologi_pltgu_pgdata:/var/lib/postgresql/data
-      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pltgu_admin} -d ${POSTGRES_DB:-pltgu_topologi}"]
-      interval: 5s
-      timeout: 3s
-      retries: 15
-    networks:
-      - topologi_net
-
   app:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: topologi-pltgu-app
     restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
     environment:
       NODE_ENV: production
       API_HOST: 0.0.0.0
       API_PORT: 3001
       PUBLIC_URL: ${PUBLIC_URL:-}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-pltgu_admin}:${POSTGRES_PASSWORD:-pltgu_cilegon_2025}@postgres:5432/${POSTGRES_DB:-pltgu_topologi}
+      POSTGRES_DB: ${POSTGRES_DB:-topologi_pltgu}
+      DATABASE_URL: ${DATABASE_URL:?Wajib isi DATABASE_URL di file .env}
+      DATABASE_SSL: ${DATABASE_SSL:-false}
     ports:
       - "${APP_PORT:-3115}:3001"
-    networks:
-      - topologi_net
-
-volumes:
-  topologi_pltgu_pgdata:
-    name: topologi_pltgu_pgdata
-
-networks:
-  topologi_net:
-    driver: bridge
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
