@@ -1,0 +1,255 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: #f4f7fa;
+  --bg-panel: #ffffff;
+  --bg-subtle: #f8fafc;
+  --bg-elevated: #ffffff;
+  --bg-hover: #eef3f8;
+  --bg-active: #e0eef9;
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+
+  --border-subtle: #cbd5e1;
+  --border-strong: #64748b;
+
+  --brand-primary: #0b5384;
+  --brand-primary-hover: #083e63;
+  --brand-primary-ink: #ffffff;
+  --brand-surface: #e6f2fa;
+  --brand-border: #0b5384;
+
+  --firewall-accent: #c2410c;
+  --firewall-surface: #fff7ed;
+
+  --trunk-accent: #b91c1c;
+  --trunk-surface: #fef2f2;
+  --trunk-ink: #ffffff;
+
+  --warn-accent: #b45309;
+  --warn-surface: #fffbeb;
+
+  --ap-ac: #0369a1;
+  --ap-reyee: #c2410c;
+  --ap-engenius: #a21caf;
+
+  --ospf-backbone-bg: rgba(14, 116, 178, 0.08);
+  --ospf-backbone-border: #0b5384;
+  --ospf-area-bg: rgba(71, 85, 105, 0.07);
+  --ospf-area-border: #475569;
+
+  --grid-dot: #b6c4d4;
+  --focus-ring: #0b5384;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.07);
+  --shadow-float: 0 6px 18px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0b1120;
+  --bg-panel: #111827;
+  --bg-subtle: #162033;
+  --bg-elevated: #1e293b;
+  --bg-hover: #1f2d44;
+  --bg-active: #0c3350;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #e2e8f0;
+  --text-muted: #cbd5e1;
+
+  --border-subtle: #334155;
+  --border-strong: #7c8ea6;
+
+  --brand-primary: #38bdf8;
+  --brand-primary-hover: #7dd3fc;
+  --brand-primary-ink: #082f49;
+  --brand-surface: #0c2740;
+  --brand-border: #38bdf8;
+
+  --firewall-accent: #fb923c;
+  --firewall-surface: #2d160b;
+
+  --trunk-accent: #f87171;
+  --trunk-surface: #2c1015;
+  --trunk-ink: #450a0a;
+
+  --warn-accent: #fcd34d;
+  --warn-surface: #291e07;
+
+  --ap-ac: #38bdf8;
+  --ap-reyee: #fb923c;
+  --ap-engenius: #e879f9;
+
+  --ospf-backbone-bg: rgba(56, 189, 248, 0.08);
+  --ospf-backbone-border: #38bdf8;
+  --ospf-area-bg: rgba(148, 163, 184, 0.09);
+  --ospf-area-border: #94a3b8;
+
+  --grid-dot: #334155;
+  --focus-ring: #38bdf8;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-float: 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  button,
+  a[href],
+  select,
+  summary,
+  label[for],
+  input[type='checkbox'],
+  input[type='radio'],
+  [role='button'],
+  [role='tab'],
+  [role='switch'] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .font-mono-tech {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* React Flow structural styling tuned for engineering drafting */
+.react-flow__node {
+  border-radius: 6px;
+}
+
+.react-flow__handle {
+  width: 9px;
+  height: 9px;
+  background: var(--bg-panel);
+  border: 2px solid var(--brand-primary);
+  opacity: 0;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.react-flow__node:hover .react-flow__handle,
+.react-flow__node.selected .react-flow__handle,
+.react-flow__handle.connectingfrom,
+.react-flow__handle.connectingto {
+  opacity: 1;
+}
+
+.react-flow__handle:hover {
+  transform: scale(1.25);
+  background: var(--brand-primary);
+}
+
+.react-flow__controls {
+  box-shadow: var(--shadow-float);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background: var(--bg-panel) !important;
+  color: var(--text-primary) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  width: 34px !important;
+  height: 34px !important;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--bg-hover) !important;
+}
+
+.react-flow__controls-button svg {
+  fill: currentColor !important;
+}
+
+.react-flow__minimap {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  box-shadow: var(--shadow-float);
+}
+
+.react-flow__attribution {
+  display: none;
+}
+
+/* Dimming class when VLAN or search filter is active */
+.topo-dimmed {
+  opacity: 0.22;
+  transition: opacity 150ms ease;
+}
+
+.topo-highlighted {
+  opacity: 1;
+  transition: opacity 150ms ease;
+}
+
+/* Scrollbar restraint */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Clean landscape drafting print layout (for PDF export via Print) */
+@media print {
+  @page {
+    size: A3 landscape;
+    margin: 8mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+    overflow: visible !important;
+    height: 100vh !important;
+    width: 100vw !important;
+  }
+}
